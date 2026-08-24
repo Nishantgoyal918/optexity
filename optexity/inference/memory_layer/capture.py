@@ -9,6 +9,7 @@ The trace it builds serves both consumers: the improver agent compiles it into
 nodes, and the log lines let someone write those nodes by hand instead.
 """
 
+import hashlib
 import json
 import logging
 
@@ -83,6 +84,22 @@ def _element_text(node) -> str | None:
         return None
 
 
+def _view_fingerprint(selector_map) -> str:
+    """What the page is showing, as one short string.
+
+    Counts the interactive elements and hashes what they are, so a react route
+    that swaps the whole view without touching the url still reads as a change.
+    """
+    parts = sorted(
+        f"{getattr(node, 'tag_name', '')}:"
+        f"{getattr(getattr(node, 'ax_node', None), 'role', '') or ''}:"
+        f"{(getattr(getattr(node, 'ax_node', None), 'name', '') or '')[:40]}"
+        for node in selector_map.values()
+    )
+    digest = hashlib.sha1("|".join(parts).encode()).hexdigest()[:12]
+    return f"{len(parts)}:{digest}"
+
+
 def _element_facts(node) -> ElementFacts:
     ax_node = getattr(node, "ax_node", None)
     return ElementFacts(
@@ -120,6 +137,7 @@ class StepCapture:
 
     def _record_step(self, browser_state_summary, model_output, step_number: int):
         selector_map = browser_state_summary.dom_state.selector_map or {}
+        view = _view_fingerprint(selector_map)
         tabs = getattr(browser_state_summary, "tabs", None) or []
         opened_new_tab = self._tab_count is not None and len(tabs) > self._tab_count
         self._tab_count = len(tabs)
@@ -136,6 +154,7 @@ class StepCapture:
                 params=params.get(name) or {},
                 index=index,
                 url=browser_state_summary.url,
+                view=view,
                 element=_element_facts(node) if node is not None else None,
                 opened_new_tab=opened_new_tab,
                 next_goal=model_output.next_goal,

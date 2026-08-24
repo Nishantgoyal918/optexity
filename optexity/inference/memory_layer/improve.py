@@ -49,11 +49,17 @@ def _describe(
     following: ActionRecord | None,
 ) -> str:
     lines = [f"- action: {record.action} {record.params}"]
-    if following is not None and following.url and record.url:
-        if following.url == record.url:
-            lines.append("  the page stayed on the same url afterwards")
-        else:
+    if following is not None:
+        moved = bool(record.url and following.url and record.url != following.url)
+        # Compare what the page is showing, not just its address: a react route
+        # can replace the whole view without the url ever changing.
+        changed = bool(record.view and following.view and record.view != following.view)
+        if moved:
             lines.append(f"  the page moved to {following.url} afterwards")
+        elif changed:
+            lines.append("  the page showed something different afterwards")
+        elif record.view and following.view:
+            lines.append("  nothing on the page changed afterwards")
     if (
         previous is not None
         and previous.action == record.action
@@ -61,10 +67,7 @@ def _describe(
         and record.element is not None
         and previous.element.xpath == record.element.xpath
     ):
-        lines.append(
-            "  this repeats the previous action on the same element, so the "
-            "first attempt did not take effect"
-        )
+        lines.append("  this repeats the previous action on the same element")
     if record.url:
         lines.append(f"  page: {record.url}")
     if record.next_goal:
@@ -178,7 +181,6 @@ def _to_node(compiled: CompiledNode, allowed_commands: set[str]) -> ActionNode |
     return ActionNode(
         type="action_node",
         interaction_action=interaction,
-        before_sleep_time=compiled.wait_before_seconds,
         expect_new_tab=compiled.expect_new_tab,
     )
 

@@ -34,6 +34,9 @@ class ActionRecord(BaseModel):
     params: dict = Field(default_factory=dict)
     index: int | None = Field(default=None)
     url: str | None = Field(default=None)
+    # Fingerprint of the interactive elements on the page, so a change of view
+    # is visible even where the url never changes.
+    view: str | None = Field(default=None)
     element: ElementFacts | None = Field(default=None)
     candidates: list[CandidateCommand] = Field(default_factory=list)
     verdict: ActionVerdict | None = Field(default=None)

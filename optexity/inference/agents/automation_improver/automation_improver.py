@@ -35,10 +35,6 @@ class CompiledNode(BaseModel):
         default_factory=list,
         description="For extract_data only: a name for each value to read off the page, such as [\"stock_price\", \"stock_symbol\"].",
     )
-    wait_before_seconds: float = Field(
-        default=0.0,
-        description="Seconds to wait before this step, for when the step before it moved to another page.",
-    )
     expect_new_tab: bool = Field(
         default=False, description="True if this step opened a new tab."
     )
