@@ -42,6 +42,11 @@ class Settings(LLMSettings):
 
     USE_PLAYWRIGHT_BROWSER: bool = True
 
+    # Local testing only: path to an automation JSON that replaces the automation
+    # fetched from the server, so a throwaway task_id/recording_id runs straight
+    # away. Leave unset outside local runs.
+    TEST_AUTOMATION_PATH: str | None = None
+
     PROXY_URL: str | None = None
     PROXY_USERNAME: str | None = None
     PROXY_PASSWORD: str | None = None
@@ -61,6 +66,9 @@ class Settings(LLMSettings):
     def validate_local_callback_url(self):
         if self.DEPLOYMENT == "prod" and self.LOCAL_CALLBACK_URL is not None:
             raise ValueError("LOCAL_CALLBACK_URL is not allowed in prod mode")
+
+        if self.DEPLOYMENT == "prod" and self.TEST_AUTOMATION_PATH is not None:
+            raise ValueError("TEST_AUTOMATION_PATH is not allowed in prod mode")
 
         if self.PROXY_PROVIDER == "oxylabs":
             if self.PROXY_COUNTRY is None:
