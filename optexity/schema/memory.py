@@ -8,6 +8,7 @@ import psutil
 from playwright.async_api import Download
 from pydantic import BaseModel, Field, model_validator
 
+from optexity.schema.memory_layer import RunTrace
 from optexity.schema.token_usage import TokenUsage
 
 
@@ -168,6 +169,8 @@ class Memory(BaseModel):
     # Holds arbitrary Python objects; never serialized.
     state: dict[str, Any] = Field(default_factory=dict)
     final_screenshot: str | None = Field(default=None)
+    # One trace per agentic node the memory layer watched, read after the run.
+    memory_layer_traces: list[RunTrace] = Field(default_factory=list)
     system_info_tracking: list[SystemInfo] = Field(default_factory=list)
     unique_child_arn: str
 

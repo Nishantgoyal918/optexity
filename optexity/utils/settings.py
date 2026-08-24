@@ -47,6 +47,11 @@ class Settings(LLMSettings):
     # away. Leave unset outside local runs.
     TEST_AUTOMATION_PATH: str | None = None
 
+    # Memory layer: "log" records what agentic steps did so an automation can be
+    # written from the logs, "improve" also compiles them back into the
+    # automation. "improve" implies "log".
+    MEMORY_LAYER: Literal["off", "log", "improve"] = "off"
+
     PROXY_URL: str | None = None
     PROXY_USERNAME: str | None = None
     PROXY_PASSWORD: str | None = None
