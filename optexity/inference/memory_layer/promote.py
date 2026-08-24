@@ -7,6 +7,9 @@ than it was, and neither can affect the run that produced them.
 """
 
 import logging
+from urllib.parse import urljoin
+
+import httpx
 
 from optexity.inference.memory_layer.improve import compile_trace
 from optexity.inference.memory_layer.repair import repair_automation
@@ -16,6 +19,8 @@ from optexity.schema.task import Task
 from optexity.utils.settings import settings
 
 logger = logging.getLogger(__name__)
+
+_SAVE_TIMEOUT_SECONDS = 30.0
 
 
 def _replace_agentic_node(automation: Automation, agentic_task: str | None, nodes: list) -> bool:
@@ -50,23 +55,42 @@ async def improve_automation(task: Task, memory: Memory) -> None:
         if not changed:
             return
 
-        _write(automation)
+        await _save(task, automation)
     except Exception as e:
         logger.error(f"Memory layer could not improve the automation: {e}")
 
 
-def _write(automation: Automation) -> None:
-    """Local runs keep the automation in a file; a hosted one would send it back
-    to the server instead."""
-    path = settings.TEST_AUTOMATION_PATH
-    if not path:
-        logger.info("[memory] nothing to write the improved automation to")
-        return
+async def _save(task: Task, automation: Automation) -> None:
+    """Send the improved automation back so the next run starts from it."""
     try:
         Automation.model_validate(automation.model_dump())
     except Exception as e:
-        logger.error(f"[memory] improved automation is not valid, keeping the old one: {e}")
+        logger.error(
+            f"[memory] improved automation is not valid, keeping the old one: {e}"
+        )
         return
-    with open(path, "w") as f:
-        f.write(automation.model_dump_json(exclude_none=True, exclude_defaults=True, indent=2))
-    logger.info(f"[memory] wrote improved automation to {path}")
+
+    url = urljoin(settings.SERVER_URL, settings.UPDATE_EXAMPLE_ENDPOINT)
+    payload = {
+        "automation": automation.model_dump(exclude_none=True, exclude_defaults=True),
+        "endpoint_name": task.endpoint_name,
+        "recording_id": task.recording_id,
+        "description": automation.automation_description or "",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=_SAVE_TIMEOUT_SECONDS) as client:
+            response = await client.post(
+                url, json=payload, headers={"x-api-key": task.api_key}
+            )
+            response.raise_for_status()
+        logger.info(
+            f"[memory] saved improved automation for recording {task.recording_id} "
+            f"({len(automation.nodes)} nodes)"
+        )
+    except Exception as e:
+        detail = ""
+        try:
+            detail = f" - {response.text[:200]}"
+        except Exception:
+            pass
+        logger.error(f"[memory] could not save improved automation: {e}{detail}")

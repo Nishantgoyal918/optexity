@@ -385,93 +385,78 @@ async def task_processor():
                 tasks_to_kill.remove(task.task_id)
                 continue
 
-            # Local testing: TEST_AUTOMATION_PATH replaces the server fetch
-            # entirely, so a throwaway task_id/recording_id runs straight away
-            # instead of burning the 4 min fetch backoff first. Unset in prod.
-            test_automation_path = settings.TEST_AUTOMATION_PATH
-            if test_automation_path:
-                with open(test_automation_path, "r") as f:
-                    task.automation = Automation.model_validate(json.load(f))
-                logger.warning(
-                    f"TEST OVERRIDE: using {test_automation_path} "
-                    f"(url={task.automation.url}) for task {task.task_id}; "
-                    f"skipping server automation fetch"
-                )
-            else:
-                # Fetch fresh automation from server just before running so any
-                # workflow changes after allocation are picked up. Client errors
-                # (<500) retry 3x with 3s wait; 5xx / unreachable use up to 4 min
-                # exponential backoff.
-                recording_url = settings.GET_RECORDING_ENDPOINT.format(
-                    recording_id=task.recording_id
-                )
-                fetch_url = f"{settings.SERVER_URL.rstrip('/')}/{recording_url}"
-                fetch_success = False
-                response, attempt = await request_with_backoff(
-                    fetch_url,
-                    headers={"x-api-key": task.api_key},
-                    log_label=f"automation fetch for task {task.task_id}",
-                )
-                if response is not None:
-                    try:
-                        data = response.json()
-                        task.automation = Automation.model_validate(data["automation"])
-                        # Use recording/workspace callback_url only if no per-task
-                        # override exists on either field (task_callback_url takes
-                        # priority; task.callback_url may have been set via x-callback-url
-                        # header and must not be overwritten).
-                        if (
-                            task.callback_url is None
-                            and not task.task_callback_url
-                            and data.get("callback_url")
-                        ):
-                            from optexity.schema.task import CallbackUrl
+            # Fetch fresh automation from server just before running so any
+            # workflow changes after allocation are picked up. Client errors
+            # (<500) retry 3x with 3s wait; 5xx / unreachable use up to 4 min
+            # exponential backoff.
+            recording_url = settings.GET_RECORDING_ENDPOINT.format(
+                recording_id=task.recording_id
+            )
+            fetch_url = f"{settings.SERVER_URL.rstrip('/')}/{recording_url}"
+            fetch_success = False
+            response, attempt = await request_with_backoff(
+                fetch_url,
+                headers={"x-api-key": task.api_key},
+                log_label=f"automation fetch for task {task.task_id}",
+            )
+            if response is not None:
+                try:
+                    data = response.json()
+                    task.automation = Automation.model_validate(data["automation"])
+                    # Use recording/workspace callback_url only if no per-task
+                    # override exists on either field (task_callback_url takes
+                    # priority; task.callback_url may have been set via x-callback-url
+                    # header and must not be overwritten).
+                    if (
+                        task.callback_url is None
+                        and not task.task_callback_url
+                        and data.get("callback_url")
+                    ):
+                        from optexity.schema.task import CallbackUrl
 
-                            try:
-                                task.callback_url = CallbackUrl.model_validate(
-                                    data["callback_url"]
-                                )
-                            except Exception as cb_err:
-                                logger.warning(
-                                    f"Failed to parse callback_url for task "
-                                    f"{task.task_id}: {cb_err}"
-                                )
-                        fetch_success = True
-                        logger.info(
-                            f"Fetched fresh automation for task {task.task_id} "
-                            f"(recording {task.recording_id})"
-                        )
-                    except Exception as parse_err:
-                        logger.warning(
-                            f"Failed to parse automation response for task "
-                            f"{task.task_id}: {parse_err}"
-                        )
-                if not fetch_success:
-                    if task.automation is not None:
-                        logger.warning(
-                            f"All automation fetch attempts failed for task {task.task_id}; "
-                            f"using in-memory fallback"
-                        )
-                    else:
-                        logger.error(
-                            f"All automation fetch attempts failed for task {task.task_id}; "
-                            f"marking failed and firing callback"
-                        )
-                        task.status = "failed"
-                        task.error = (
-                            f"Failed to fetch automation after {attempt} attempts"
-                        )
-                        task.completed_at = datetime.now(timezone.utc)
                         try:
-                            await complete_task_in_server(
-                                task, None, child_process_id, unique_child_arn
+                            task.callback_url = CallbackUrl.model_validate(
+                                data["callback_url"]
                             )
-                            await initiate_callback(task)
-                        except Exception as fail_err:
-                            logger.error(
-                                f"Failed to report task {task.task_id} failure: {fail_err}"
+                        except Exception as cb_err:
+                            logger.warning(
+                                f"Failed to parse callback_url for task "
+                                f"{task.task_id}: {cb_err}"
                             )
-                        continue
+                    fetch_success = True
+                    logger.info(
+                        f"Fetched fresh automation for task {task.task_id} "
+                        f"(recording {task.recording_id})"
+                    )
+                except Exception as parse_err:
+                    logger.warning(
+                        f"Failed to parse automation response for task "
+                        f"{task.task_id}: {parse_err}"
+                    )
+            if not fetch_success:
+                if task.automation is not None:
+                    logger.warning(
+                        f"All automation fetch attempts failed for task {task.task_id}; "
+                        f"using in-memory fallback"
+                    )
+                else:
+                    logger.error(
+                        f"All automation fetch attempts failed for task {task.task_id}; "
+                        f"marking failed and firing callback"
+                    )
+                    task.status = "failed"
+                    task.error = f"Failed to fetch automation after {attempt} attempts"
+                    task.completed_at = datetime.now(timezone.utc)
+                    try:
+                        await complete_task_in_server(
+                            task, None, child_process_id, unique_child_arn
+                        )
+                        await initiate_callback(task)
+                    except Exception as fail_err:
+                        logger.error(
+                            f"Failed to report task {task.task_id} failure: {fail_err}"
+                        )
+                    continue
 
             task_running = True
             last_task_start_time = datetime.now(timezone.utc)
