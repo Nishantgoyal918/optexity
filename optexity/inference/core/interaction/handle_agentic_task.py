@@ -2,6 +2,7 @@ import logging
 
 from browser_use import Agent, BrowserSession, Tools
 
+from optexity.inference.memory_layer.capture import StepCapture
 from optexity.inference.infra.browser import Browser
 from optexity.inference.models import normalize_model
 from optexity.inference.models.chat_litellm import build_agent_llm
@@ -11,6 +12,7 @@ from optexity.schema.actions.interaction_action import (
 )
 from optexity.schema.memory import Memory
 from optexity.schema.task import Task
+from optexity.utils.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,12 @@ async def handle_agentic_task(
         )
         step_directory.mkdir(parents=True, exist_ok=True)
 
+        capture = (
+            StepCapture(task, agentic_task_action.task)
+            if settings.MEMORY_LAYER != "off"
+            else None
+        )
+
         agent = Agent(
             task=agentic_task_action.task,
             llm=llm,
@@ -65,12 +73,20 @@ async def handle_agentic_task(
             tools=tools,
             calculate_cost=True,
             save_conversation_path=step_directory,
+            register_new_step_callback=capture.on_new_step if capture else None,
         )
         logger.debug(f"Starting browser session for agentic task {browser.cdp_url} ")
         await agent.browser_session.start()
         logger.debug(f"Finally running agentic task on browser_use {browser.cdp_url} ")
-        history = await agent.run(max_steps=agentic_task_action.max_steps)
+        history = await agent.run(
+            max_steps=agentic_task_action.max_steps,
+            on_step_end=capture.on_step_end if capture else None,
+        )
         logger.debug(f"Agentic task completed on browser_use {browser.cdp_url} ")
+
+        if capture:
+            await capture.save()
+            memory.memory_layer_traces.append(capture.trace)
 
         agent.stop()
         if agent.browser_session:

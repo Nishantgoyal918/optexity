@@ -51,6 +51,7 @@ from optexity.inference.core.run_python_script import run_python_script_action
 from optexity.inference.core.script_context import ScriptContext
 from optexity.inference.core.variable_resolver import resolve_api_variables_in_node
 from optexity.inference.infra.browser import Browser
+from optexity.inference.memory_layer.promote import improve_automation
 from optexity.inference.models import normalize_model
 from optexity.private_nodes import HandlerRegistry
 from optexity.schema.actions.interaction_action import DownloadUrlAsPdfAction
@@ -272,6 +273,8 @@ async def run_automation(
                 await run_post_processing_nodes(task, memory, browser)
             if memory and browser:
                 await run_final_logging(task, memory, browser, child_process_id)
+            if memory and settings.MEMORY_LAYER == "improve":
+                await improve_automation(task, memory)
         if browser is not None:
             try:
                 await asyncio.wait_for(browser.stop(), timeout=30)

@@ -42,6 +42,11 @@ class Settings(LLMSettings):
 
     USE_PLAYWRIGHT_BROWSER: bool = True
 
+    # Memory layer: "log" records what agentic steps did so an automation can be
+    # written from the logs, "improve" also compiles them back into the
+    # automation and saves it. "improve" implies "log".
+    MEMORY_LAYER: Literal["off", "log", "improve"] = "off"
+
     PROXY_URL: str | None = None
     PROXY_USERNAME: str | None = None
     PROXY_PASSWORD: str | None = None
