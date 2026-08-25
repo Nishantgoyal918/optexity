@@ -1,25 +1,15 @@
-from typing import Literal, Optional
+from typing import Optional
 
 from pydantic import BaseModel, Field
 
 from optexity.inference.agents.automation_improver.prompt import system_prompt
 from optexity.inference.models.llm_model import LLMModel
+from optexity.schema.memory_layer import CompiledActionName
 from optexity.schema.token_usage import TokenUsage
 
 
 class CompiledNode(BaseModel):
-    action: Literal[
-        "input_text",
-        "click_element",
-        "select_option",
-        "go_to_url",
-        "go_back",
-        "scroll",
-        "key_press",
-        "sleep",
-        "extract_data",
-        "agentic_task",
-    ] = Field(description="Which kind of step this is.")
+    action: CompiledActionName = Field(description="Which kind of step this is.")
     command: str | None = Field(
         default=None,
         description="One of the listed commands for this element, copied exactly. Empty when none is trustworthy.",
@@ -33,7 +23,7 @@ class CompiledNode(BaseModel):
     )
     extract_fields: list[str] = Field(
         default_factory=list,
-        description="For extract_data only: a name for each value to read off the page, such as [\"stock_price\", \"stock_symbol\"].",
+        description='For extract_data only: a name for each value to read off the page, such as ["stock_price", "stock_symbol"].',
     )
     expect_new_tab: bool = Field(
         default=False, description="True if this step opened a new tab."

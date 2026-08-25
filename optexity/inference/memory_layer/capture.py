@@ -63,7 +63,9 @@ def _nearby_text(node) -> list[str]:
             if sibling is current or _holds_a_control(sibling):
                 continue
             try:
-                text = " ".join((sibling.get_all_children_text(max_depth=3) or "").split())
+                text = " ".join(
+                    (sibling.get_all_children_text(max_depth=3) or "").split()
+                )
             except Exception:
                 continue
             if text and len(text) <= _MAX_NEARBY_TEXT_LEN and text not in found:
@@ -160,8 +162,8 @@ class StepCapture:
                 next_goal=model_output.next_goal,
                 thinking=model_output.thinking,
             )
-            if record.element is not None:
-                record.candidates = candidates_for(record.element)
+            if node is not None:
+                record.candidates = candidates_for(node)
             self._pending.append(record)
 
         self.trace.actions.extend(self._pending)
@@ -217,9 +219,9 @@ class StepCapture:
             self.task.logs_directory.mkdir(parents=True, exist_ok=True)
             path = self.task.logs_directory / _TRACE_FILENAME
             async with aiofiles.open(path, "w") as f:
-                await f.write(json.dumps(self.trace.model_dump(), indent=4, default=str))
-            logger.info(
-                f"[memory] wrote {len(self.trace.actions)} action(s) to {path}"
-            )
+                await f.write(
+                    json.dumps(self.trace.model_dump(), indent=4, default=str)
+                )
+            logger.info(f"[memory] wrote {len(self.trace.actions)} action(s) to {path}")
         except Exception as e:
             logger.warning(f"Memory layer could not write trace: {e}")

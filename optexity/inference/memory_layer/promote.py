@@ -23,7 +23,9 @@ logger = logging.getLogger(__name__)
 _SAVE_TIMEOUT_SECONDS = 30.0
 
 
-def _replace_agentic_node(automation: Automation, agentic_task: str | None, nodes: list) -> bool:
+def _replace_agentic_node(
+    automation: Automation, agentic_task: str | None, nodes: list
+) -> bool:
     for position, node in enumerate(automation.nodes):
         interaction = getattr(node, "interaction_action", None)
         agentic = getattr(interaction, "agentic_task", None) if interaction else None

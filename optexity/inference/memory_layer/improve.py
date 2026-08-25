@@ -7,6 +7,7 @@ from optexity.inference.agents.automation_improver.automation_improver import (
     CompiledNode,
 )
 from optexity.inference.models import get_llm_model_with_fallback
+from optexity.schema.actions.extraction_action import ExtractionAction, LLMExtraction
 from optexity.schema.actions.interaction_action import (
     AgenticTask,
     ClickElementAction,
@@ -18,7 +19,6 @@ from optexity.schema.actions.interaction_action import (
     ScrollAction,
     SelectOptionAction,
 )
-from optexity.schema.actions.extraction_action import ExtractionAction, LLMExtraction
 from optexity.schema.actions.misc_action import SleepAction
 from optexity.schema.automation import ActionNode
 from optexity.schema.memory import Memory
@@ -83,9 +83,7 @@ def _describe(
         if element.nearby_text:
             lines.append(f"  label text beside it: {', '.join(element.nearby_text)}")
         for candidate in record.candidates:
-            lines.append(
-                f"  command (score {candidate.score}): {candidate.command}"
-            )
+            lines.append(f"  command (score {candidate.score}): {candidate.command}")
     if record.opened_new_tab:
         lines.append("  this opened a new tab")
     if record.verdict is not None:
@@ -103,9 +101,7 @@ def _to_node(compiled: CompiledNode, allowed_commands: set[str]) -> ActionNode |
     if command and command not in allowed_commands:
         # The command has to be one we captured off a real element; anything
         # else was written by the model and cannot be trusted to resolve.
-        logger.warning(
-            f"Memory layer dropped an invented command: {command!r}"
-        )
+        logger.warning(f"Memory layer dropped an invented command: {command!r}")
         command = None
 
     shared = {
@@ -165,7 +161,7 @@ def _to_node(compiled: CompiledNode, allowed_commands: set[str]) -> ActionNode |
                     extraction_format=fields,
                     extraction_instructions=compiled.prompt_instructions,
                     output_variable_names=list(fields),
-                )
+                ),
             ),
         )
     elif compiled.action == "sleep":
@@ -173,7 +169,9 @@ def _to_node(compiled: CompiledNode, allowed_commands: set[str]) -> ActionNode |
             sleep_time = float(compiled.value or 0)
         except ValueError:
             return None
-        return ActionNode(type="action_node", sleep_action=SleepAction(sleep_time=sleep_time))
+        return ActionNode(
+            type="action_node", sleep_action=SleepAction(sleep_time=sleep_time)
+        )
 
     if interaction is None:
         return None
@@ -192,9 +190,7 @@ def compile_trace(trace: RunTrace, task: Task, memory: Memory) -> list[ActionNod
 
     agent = _get_improver_agent(task)
     allowed_commands = {
-        candidate.command
-        for record in trace.actions
-        for candidate in record.candidates
+        candidate.command for record in trace.actions for candidate in record.candidates
     }
 
     nodes: list[ActionNode] = []
@@ -206,9 +202,11 @@ def compile_trace(trace: RunTrace, task: Task, memory: Memory) -> list[ActionNod
             _describe(
                 record,
                 trace.actions[start + offset - 1] if start + offset > 0 else None,
-                trace.actions[start + offset + 1]
-                if start + offset + 1 < len(trace.actions)
-                else None,
+                (
+                    trace.actions[start + offset + 1]
+                    if start + offset + 1 < len(trace.actions)
+                    else None
+                ),
             )
             for offset, record in enumerate(chunk)
         )

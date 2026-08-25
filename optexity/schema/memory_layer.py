@@ -1,4 +1,29 @@
+from typing import Literal, get_args
+
 from pydantic import BaseModel, Field
+
+from optexity.schema.actions.interaction_action import InteractionAction
+
+# The step kinds the compiler knows how to build. All but the last two name an
+# InteractionAction field exactly; sleep and extract_data sit on the node.
+CompiledActionName = Literal[
+    "input_text",
+    "click_element",
+    "select_option",
+    "go_to_url",
+    "go_back",
+    "scroll",
+    "key_press",
+    "agentic_task",
+    "sleep",
+    "extract_data",
+]
+
+COMPILED_ACTIONS: tuple[str, ...] = get_args(CompiledActionName)
+
+assert set(COMPILED_ACTIONS) - {"sleep", "extract_data"} <= set(
+    InteractionAction.model_fields
+), "CompiledActionName has drifted from InteractionAction"
 
 
 class CandidateCommand(BaseModel):
